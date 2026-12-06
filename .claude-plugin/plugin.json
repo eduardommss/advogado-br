@@ -1,7 +1,7 @@
 {
   "name": "advogado-br",
   "displayName": "Advogado BR",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Agente jurídico de direito brasileiro: analisa e redige contratos, monta estratégia processual, testa a tese contra advogado contrário e juiz simulado, confere toda citação (lei, súmula, tema, acórdão) contra a base oficial e organiza cada caso em pastas. A base de leis (ctresb/leis) é baixada e atualizada sozinha; requer o uv.",
   "author": {
     "name": "Eduardo Silva"
