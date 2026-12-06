@@ -371,8 +371,9 @@ _LEIS_CIT = (
     r"(CF(?:/88)?|Constitui[cç][aã]o(?:\s+Federal)?|CC(?:/02)?|C[oó]digo\s+Civil|CPC(?:/15)?|C[oó]digo\s+de\s+Processo\s+Civil|"
     r"CDC|C[oó]digo\s+de\s+Defesa\s+do\s+Consumidor|CLT|CP|C[oó]digo\s+Penal|CPP|CTN|ECA|LINDB|CTB|LGPD|"
     r"(?:Lei(?:\s+Complementar)?|LC|Decreto[\s-]*Lei|DL)\s*(?:n[ºo°.]*\s*)?\d{1,3}(?:\.\d{3})*(?:\s*/\s*\d{2,4})?)\b")
-_SUBDIV = (r"(?:§+\s*\d+\s*[ºo°]?|par[aá]grafo\s+[uú]nico|caput|(?:inc(?:iso)?s?\.?\s*)?" + _ROMANOS +
-           r"\b|al[ií]nea\s+\"?[a-z]\"?|[a-z]\))")
+_SUBDIV = (r"(?:§+\s*\d+\s*[ºo°]?(?:\s*-\s*[A-Z])?|par[aá]grafo\s+[uú]nico|caput|(?:inc(?:iso)?s?\.?\s*)?" + _ROMANOS +
+           r"\b|al[ií]nea\s+[\"\u201c]?[a-z][\"\u201d]?|[\"\u201c](?-i:[a-z])[\"\u201d]|(?-i:[a-z])\)"
+           r"|\b(?-i:[a-z])\b(?=\s*(?:,|\be\b\s*(?-i:[a-z])\b)))")
 _RE_ART_CIT = re.compile(
     r"\bart(?:igo)?s?\.?\s*(" + _NUM_ART + r")"
     r"((?:\s*(?:,|\be\b)?\s*" + _SUBDIV + r")*)"
@@ -393,14 +394,28 @@ def _confere_subdivisoes(texto_artigo: str, subdiv: str) -> list[str]:
     """Verifica se §§, incisos e parágrafo único citados existem no texto do artigo."""
     problemas = []
     plano = sem_acento(texto_artigo)
-    for p in re.findall(r"§\s*(\d+)", subdiv):
-        if not re.search(rf"§\s*{p}\s*[ºo°]?\b", plano):
+    for p, suf in re.findall(r"§\s*(\d+)\s*[ºo°]?(?:\s*-\s*([A-Z]))?", subdiv):
+        if suf:
+            if not re.search(rf"§\s*{p}\s*[ºo°]?\s*-\s*{suf}\b", plano):
+                problemas.append(f"§ {p}º-{suf} não encontrado no artigo")
+        elif not re.search(rf"§\s*{p}\s*[ºo°]?\b", plano):
             problemas.append(f"§ {p}º não encontrado no artigo")
     if re.search(r"par[aá]grafo\s+[uú]nico", subdiv, re.I) and not re.search(r"par[aá]grafo\s+unico", plano, re.I):
         problemas.append("parágrafo único não encontrado no artigo")
     for inc in re.findall(r"(?:^|[\s,])(" + _ROMANOS + r")\b", subdiv):
         if not re.search(rf"(?m)^\s*(?:\*\*)?{inc}\s*(?:\*\*)?\s*[-–—]", plano):
             problemas.append(f"inciso {inc} não encontrado no artigo")
+    # Só formas inequívocas de alínea: "alinea x", x entre aspas, "x)" e letra sozinha entre
+    # vírgulas (ou ligada por "e"). Letra solta com espaços dos dois lados fica de fora, para
+    # não confundir o "e" de ligação ("art. 5º, X e XII") com a alínea "e".
+    letras = set(re.findall(r"al[ií]nea\s+[\"\u201c]?([a-z])[\"\u201d]?", subdiv, re.I))
+    # Sem re.I: com ele o algarismo romano do inciso ("I", "V", "X") viraria alínea.
+    for pad in (r"[\"\u201c]([a-z])[\"\u201d]", r"\b([a-z])\)",
+                r",\s*([a-z])\s*(?:,|$)", r",\s*([a-z])\s+e\s+[a-z]\b", r"\be\s+([a-z])\s*(?:,|$)"):
+        letras.update(re.findall(pad, subdiv))
+    for al in sorted(letras):
+        if not re.search(rf"(?m)^\s*(?:\*\*)?{al}\s*(?:\*\*)?\)", plano):
+            problemas.append(f"alínea '{al}' não encontrada no artigo")
     return problemas
 
 
